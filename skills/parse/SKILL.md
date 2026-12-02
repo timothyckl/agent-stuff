@@ -11,4 +11,8 @@ Identify the document type from its metadata or extension. If they conflict, ins
 - PDF → Read [references/pdf.md](references/pdf.md).
 - Other types → Report that this skill does not support the format yet.
 
-For each document, read only the matching reference. Parse only the requested pages, sections, or fields. Return the extracted content in the requested format. Do not summarize or rewrite it unless asked.
+For each document, read only the matching reference. Keep only the requested pages, sections, or fields.
+
+After parsing, fix clear formatting errors such as broken line wraps or malformed Markdown. Preserve the original content. Do not rewrite, summarize, or guess at missing text.
+
+Return the cleaned extraction in the requested format.
