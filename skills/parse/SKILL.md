@@ -1,6 +1,7 @@
 ---
 name: parse
 description: "Extract text, tables, or other content from documents. Currently supports PDF only."
+disable-model-invocation: false
 ---
 
 # Parse
