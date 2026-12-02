@@ -1,0 +1,20 @@
+# Credentials and local provider configuration
+/auth.json
+.env
+.env.*
+!.env.example
+
+# Pi installations, session history, and caches
+/bin/
+/install/
+/npm/
+/sessions/
+/models-store.json
+/exa-mcp-cache
+
+# Local dependencies and generated files
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store

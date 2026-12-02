@@ -1,0 +1,21 @@
+{
+  "lastChangelogVersion": "1.7.0",
+  "deviceId": "5f58def5-b52c-443b-acc7-f9df90098939",
+  "defaultProvider": "openai-codex",
+  "defaultModel": "gpt-6.2-sol",
+  "selfUpdateCommand": [
+    "/bin/sh",
+    "-c",
+    "echo 'Pi self-updates are disabled.' >&2; exit 1"
+  ],
+  "packages": [
+    "npm:pi-exa"
+  ],
+  "compaction": {
+    "enabled": true
+  },
+  "hideThinkingBlock": true,
+  "quietStartup": true,
+  "collapseChangelog": true,
+  "theme": "system"
+}
