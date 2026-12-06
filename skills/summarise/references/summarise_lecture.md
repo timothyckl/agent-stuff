@@ -1,9 +1,3 @@
----
-name: summarise-lecture
-description: Turn lecture slides, notes, or transcripts into study notes with concepts, examples, and recall questions.
-disable-model-invocation: true
----
-
 # Summarise Lecture
 
 Organise the summary around what the student should be able to explain or do after the lecture. Group related material into major topics rather than following slide or transcript order.

@@ -1,9 +1,3 @@
----
-name: summarise-research
-description: Summarize a research paper by its method, problem, data, and quantitative results; use when a concise, technically accurate, source-grounded paper summary is needed.
-disable-model-invocation: true
----
-
 # Summarise Research
 
 Given a research paper, summarize its contents using this framework:
