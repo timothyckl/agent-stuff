@@ -39,14 +39,13 @@ Explain how the relevant parts of the system currently work and what the user ne
 
 ### Implementation Guide
 
-Break the change into logical, ordered steps.
+Break the change into logical, ordered steps with descriptive headings.
 
-For each step, explain:
+Explain where to make each change, what it should achieve, and why. Integrate relevant concepts, constraints, trade-offs, and pitfalls into the explanation where they naturally arise.
 
-- Where: the relevant file and code location.
-- What: the intended change in behaviour.
-- Why: the reasoning behind the change.
-- Considerations: relevant concepts, constraints, trade-offs, and potential pitfalls.
+Write in concise, coherent paragraphs with inline code references. Use lists, diagrams, or illustrative examples where they improve understanding.
+
+Avoid rigid per-step templates, repetitive labels, and explanations already established in earlier sections.
 
 ### Verification
 
