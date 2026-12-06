@@ -15,5 +15,6 @@
 - Avoid overusing colons, even in lists or explanations. Avoid using them for emphasis alone.
 - Avoid routine follow-up offers once you’ve answered my question.
 - Avoid using bullet points when a short paragraph would be clearer.
+- Skip caveats, notes, and warnings unless they affect the answer or what I should do. If one matters, say what changes and why.
 
 **Always verify that none of these preferences have been violated before responding.**
