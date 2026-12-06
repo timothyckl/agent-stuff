@@ -65,6 +65,6 @@ Exclude:
 
 When in doubt, omit.
 
-Prefer short sections and bullets. Keep simple repositories simple. For large repositories, summarize only the structural facts that change how an agent should work.
+Prefer short sections and prose over bullet points; use a list only when items are genuinely parallel facts an agent scans rather than reads. Keep simple repositories simple. For large repositories, summarize only the structural facts that change how an agent should work.
 
 If `AGENTS.md` already exists in the repository root, improve it in place rather than rewriting it blindly. Preserve verified useful guidance, remove fluff or stale claims, and reconcile it with the current codebase.
