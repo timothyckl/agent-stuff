@@ -15,6 +15,6 @@ Before rewriting it, identify:
 
 Use only the parts that improve the task. Do not add unrelated work or expand its original goal.
 
-If a decision can be settled through a small experiment or prototype, ask the agent to test it and recommend an option based on the result. Leave subjective preferences and product decisions for me to make.
+If a decision can be settled through a small experiment or prototype, get a subagent to test it and recommend an option based on the result. Leave subjective preferences and product decisions for me to make.
 
 Return the rewritten prompt.
