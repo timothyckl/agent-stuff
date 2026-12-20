@@ -2,6 +2,7 @@ import { StringEnum } from "@earendil-works/pi-ai";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type, type Static } from "typebox";
 import { Value } from "typebox/value";
+import { CHILD_CONFIG_ENV } from "./subagents/child-guard.ts";
 
 const parameters = Type.Object({
   tasks: Type.Array(Type.Object({
@@ -39,13 +40,16 @@ function formatChecklist(tasks: Task[]): string {
 }
 
 export default function (pi: ExtensionAPI): void {
+  // The child loads todo before its guard consumes the config marker.
+  const isSubagent = Boolean(process.env[CHILD_CONFIG_ENV]);
   pi.registerTool({
     name: "todo",
     label: "Todo",
     description: "Replace the full task checklist. Only one item may be in progress. An empty list clears it.",
     promptSnippet: "Plan and track progress on multi-step work",
     promptGuidelines: [
-      "Use todo only when implementing an approved /plan or tracking delegated work as a subagent. Update the full checklist as work changes, keep completed items in the checklist, and make sure it reflects actual progress before replying.",
+      ...(isSubagent ? [] : ["Use todo only when implementing an approved /plan or when the user explicitly asks you to use it."]),
+      "Update the full todo checklist as work changes, keep completed items in the checklist, and make sure it reflects actual progress before replying.",
     ],
     parameters,
     executionMode: "sequential",
