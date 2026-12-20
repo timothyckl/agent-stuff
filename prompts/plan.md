@@ -29,3 +29,5 @@ Use this structure:
 ## Risks and open decisions
 Include this section only if something could derail the implementation or a decision still needs to be made before work can proceed. State the risk and its mitigation or rollback, or name the unresolved decision and what it blocks.
 ```
+
+Always seek user approval before implementing the plan. Do not use `todo` while drafting, revising, or awaiting approval. Once the user approves and implementation begins, start a `todo` checklist based on the approved plan and update it as work progresses.

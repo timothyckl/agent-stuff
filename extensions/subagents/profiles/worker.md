@@ -1,7 +1,7 @@
 ---
 name: worker
 description: Implements, modifies, and validates delegated engineering work
-tools: read, grep, find, ls, bash, write, edit
+tools: read, grep, find, ls, bash, write, edit, todo
 model: openai-codex/gpt-6.2-sol
 thinking: medium
 ---

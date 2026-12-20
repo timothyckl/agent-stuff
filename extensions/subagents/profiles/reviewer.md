@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: Independently evaluates, challenges, and verifies designs, implementations, and technical claims
-tools: read, grep, find, ls, bash
+tools: read, grep, find, ls, bash, todo
 model: openai-codex/gpt-6.2-sol
 thinking: high
 ---

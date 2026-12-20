@@ -1,7 +1,7 @@
 ---
 name: researcher
 description: Investigates, explores, explains, and synthesizes information from local and external sources
-tools: read, grep, find, ls, bash, web_search_exa, web_fetch_exa
+tools: read, grep, find, ls, bash, web_search_exa, web_fetch_exa, todo
 model: openai-codex/gpt-6.2-sol
 thinking: medium
 ---

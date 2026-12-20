@@ -16,7 +16,7 @@ import { Text, TruncatedText } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 
 const root = dirname(fileURLToPath(import.meta.url));
-const baseTools: readonly string[] = ["read", "grep", "find", "ls", "bash"];
+const baseTools: readonly string[] = ["read", "grep", "find", "ls", "bash", "todo"];
 
 const allowed = {
     reviewer: baseTools,
@@ -24,6 +24,30 @@ const allowed = {
     worker: [...baseTools, "write", "edit"],
 };
 type Agent = keyof typeof allowed;
+
+const checklistMarker = { pending: "[ ]", in_progress: "[-]", completed: "[x]" } as const;
+type ChecklistItem = { subject: string; status: keyof typeof checklistMarker };
+
+function readChecklist(details: unknown): ChecklistItem[] | undefined {
+	if (!details || typeof details !== "object" || !("checklist" in details)) return;
+	const items = details.checklist;
+	if (!Array.isArray(items) || items.length > 9) return;
+
+	const checklist: ChecklistItem[] = [];
+	let hasInProgress = false;
+	for (const item of items) {
+		const { subject, status } = item ?? {};
+		if (typeof subject !== "string" || subject.length > 160 || !subject.trim()
+			|| /[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(subject)) return;
+		if (status !== "pending" && status !== "in_progress" && status !== "completed") return;
+		if (status === "in_progress") {
+			if (hasInProgress) return;
+			hasInProgress = true;
+		}
+		checklist.push({ subject, status });
+	}
+	return checklist;
+}
 
 function limiter(max: number) {
 	let active = 0;
@@ -65,7 +89,7 @@ async function runPi(
 	args: string[],
 	cwd: string,
 	signal: AbortSignal | undefined,
-	progress: (text: string) => void,
+	progress: (text: string, checklist: ChecklistItem[] | undefined) => void,
 ) {
 	signal?.throwIfAborted();
 	const child = spawn("pi", args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
@@ -75,6 +99,8 @@ async function runPi(
 	let failure = "";
 	let calls = 0;
 	const recent: string[] = [];
+	let checklist: ChecklistItem[] | undefined;
+	const reportProgress = () => progress(`${calls} tool calls · ${recent.join(", ")}`, checklist);
 
 	const finished = new Promise<{ code: number | null; termination: NodeJS.Signals | null }>((resolve, reject) => {
 		child.once("error", reject);
@@ -101,7 +127,13 @@ async function runPi(
 			calls++;
 			recent.push(event.toolName.slice(0, 64));
 			if (recent.length > 4) recent.shift();
-			progress(`${calls} tool calls · ${recent.join(", ")}`);
+			reportProgress();
+		} else if (event.type === "tool_execution_end" && event.toolName === "todo" && !event.isError) {
+			const updated = readChecklist(event.result?.details);
+			if (updated !== undefined) {
+				checklist = updated;
+				reportProgress();
+			}
 		} else if (event.type === "turn_start") {
 			answer = failure = "";
 		} else if (event.type === "message_end" && event.message.role === "assistant") {
@@ -145,7 +177,7 @@ async function runPi(
 			throw new Error(failure || stderr.trim() || `Child Pi exited with ${termination ?? `code ${code}`}`);
 		}
 		if (!answer.trim()) throw new Error("Child Pi returned no usable final answer");
-		return answer;
+		return { answer, checklist };
 	} finally {
 		clearTimeout(killTimer);
 		signal?.removeEventListener("abort", cancel);
@@ -187,6 +219,8 @@ export default function (pi: ExtensionAPI) {
 
         "When invoking subagent, incorporate relevant instructions from active skills into the task brief.",
 
+        "In every subagent task brief, tell the subagent to use todo to track its work and update the checklist as it progresses. Include specific checklist items or structure when needed; otherwise tell the subagent to build its own checklist from the brief.",
+
         "Scale the detail of each subagent task brief to the complexity of the assigned task. Omit inapplicable information."
     ],
 		parameters: Type.Object({
@@ -198,37 +232,42 @@ export default function (pi: ExtensionAPI) {
 				description: 'Short phrase for the chat header, e.g. "mapping render path".',
 			})),
 		}),
-		renderCall(args, theme, { expanded }) {
+		renderCall(args, theme) {
 			const role = typeof args?.agent === "string" ? args.agent : "subagent";
 			const summary = typeof args?.summary === "string"
 				? args.summary.replace(/\s+/g, " ").trim()
 				: "";
 			const header = theme.fg("toolTitle", theme.bold(`↳ ${role}`))
 				+ (summary ? theme.fg("muted", ` (${summary})`) : "");
-			const task = expanded && typeof args?.task === "string"
-				? `\n${theme.fg("muted", args.task)}`
-				: "";
-			return new Text(header + task, 0, 0);
+			return new Text(header, 0, 0);
 		},
 		renderResult(result, { expanded, isPartial }, theme, context) {
 			const text = result.content
 				.flatMap(block => block.type === "text" ? [block.text] : [])
 				.join("\n");
 
+			const checklist = result.details?.checklist;
+			const checklistText = expanded && checklist?.length
+				? checklist.map(({ subject, status }) => `  ${checklistMarker[status]} ${subject}`).join("\n")
+				: "";
+
 			if (isPartial) {
+				if (checklistText) return new Text(theme.fg("muted", checklistText), 0, 0);
+
 				// Progress updates are emitted as `${agent}: ${status}`.
 				const prefix = `${context.args?.agent}: `;
 				const progress = text.startsWith(prefix) ? text.slice(prefix.length) : text;
 				const status = progress === "queued" ? "◌ Queued" : "◌ In progress";
-				const detail = progress && progress !== "queued" && progress !== "running"
-					? theme.fg("muted", ` · ${progress}`)
-					: "";
-
-				return new TruncatedText(`  ${theme.fg("muted", status)}${detail}`, 0, 0);
+				const detail = checklist?.length
+					? `${checklist.filter(item => item.status === "completed").length}/${checklist.length} complete`
+					: progress === "queued" || progress === "running" ? "" : progress;
+				const line = `  ${theme.fg("muted", status)}${detail ? theme.fg("muted", ` · ${detail}`) : ""}`;
+				return new TruncatedText(line, 0, 0);
 			}
 
 			if (expanded) {
-				return new Text(text, 0, 0);
+				const output = checklistText ? `${checklistText}\n\n${text}` : text;
+				return new Text(theme.fg("muted", output), 0, 0);
 			}
 
 			const status = context.isError
@@ -249,15 +288,20 @@ export default function (pi: ExtensionAPI) {
 			}
 
 			const extensions: string[] = [];
+			if (tools.includes("todo")) {
+				const todo = join(root, "..", "todo.ts");
+				if (!existsSync(todo)) throw new Error(`${agent} requires todo: missing ${todo}`);
+				extensions.push("--extension", todo);
+			}
 			if (agent === "researcher") {
 				const exa = join(getAgentDir(), "npm", "node_modules", "pi-exa", "src", "index.ts");
 				if (!existsSync(exa)) throw new Error(`researcher requires pi-exa: missing ${exa}`);
 				extensions.push("--extension", exa);
 			}
 
-			const result = (text: string) => ({
+			const result = (text: string, checklist?: ChecklistItem[]) => ({
 				content: [{ type: "text" as const, text }],
-				details: undefined,
+				details: checklist === undefined ? undefined : { checklist },
 			});
 			onUpdate?.(result(`${agent}: queued`));
 
@@ -277,7 +321,10 @@ export default function (pi: ExtensionAPI) {
 						"--append-system-prompt", prompt, `@${input}`,
 					];
 					onUpdate?.(result(`${agent}: running`));
-					return result(await runPi(args, ctx.cwd, signal, text => onUpdate?.(result(`${agent}: ${text}`))));
+					const { answer, checklist } = await runPi(args, ctx.cwd, signal, (text, tasks) => {
+						onUpdate?.(result(`${agent}: ${text}`, tasks));
+					});
+					return result(answer, checklist);
 				} finally {
 					await rm(dir, { recursive: true, force: true });
 				}
