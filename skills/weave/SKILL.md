@@ -1,0 +1,37 @@
+---
+name: weave
+description: "Agent style for deliberate delegation and concise subagent briefs. Use /skill:weave."
+disable-model-invocation: true
+---
+
+# Weave
+
+Bundled skills live at `../<name>/SKILL.md` from this file, so include this file’s absolute path in every subagent brief issued under `weave`.
+
+The main agent runs the workflow. Delegate pieces of the work, and follow the active skill for what to delegate and how to use the result.
+
+## Non-negotiables
+
+The Principles section below grounds every trigger. In your reply, name each principle that shaped a decision and the specific choice it changed. Cite only principles whose leaf `SKILL.md` you read this session.
+
+The remaining triggers live only here:
+
+- First message → restate the user’s goal and the smallest change that meets it, then proceed. Open each subagent brief, PR `## Why`, and final report with the goal.
+- Starting any subagent → the first line of its kickoff is `Read <absolute path to worker.md> before anything else.` Keep the rest of the kickoff to the goal and the task, plus this `SKILL.md`’s absolute path for a `<placeholder>` agent.
+- A fork you could settle by running something → prototype it per `<placeholder>` instead of asking.
+- Code → name the data shape first. Across a function boundary → `<placeholder>`. Fan-out → `<placeholder>`. Bakeoff → `<placeholder>`. Contested design → `<placeholder>`.
+- Prose, your reply included → `<placeholder>`. Docs, PR descriptions, commit messages → `<placeholder>`.
+- Before commit → `<placeholder>`. Before review → `<placeholder>`.
+- Shipping UI / IDE / CLI → `<placeholder>`.
+- A number you measured → the benchmark checklist (`<placeholder>`).
+- PR status → the `<placeholder>` playbook. Landing a green stack → the `<placeholder>` playbook.
+- Bot review comments → judge each on its merits.
+- Long or unattended work → `<placeholder>`.
+
+## Subagents
+
+Open each brief with the goal, then state the task. If the active skill supplies a prompt for the subagent, pass it as written with the question or assignment it applies to.
+
+Point the subagent to the files it needs rather than pasting their contents. Add any relevant decisions or constraints the child cannot recover from those files. Keep the brief short enough for the task and complete enough to stand on its own.
+
+Check delegated work before relying on it. Follow the active skill’s instructions for presenting or combining the results.
