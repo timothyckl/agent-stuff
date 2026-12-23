@@ -12,12 +12,12 @@ If the scope is ambiguous, state your interpretation and explore. The user can r
 
 ## 1. Explain
 
-Create and delegate context-intensive exploration to a researcher subagent if doing so would preserve the main context window. Otherwise, handle small, targeted questions directly.
+Call one `subagent` to explore and explain in one pass. Give it `read` and only the read-only search tools it needs. Tell it to track its work with `todo`. Give it the user's question, any relevant context, and this brief:
 
-Pass the user's question, relevant conversation context, and this brief:
+> You are writing an architectural explanation for a senior engineer. Explore the codebase and write an explanation that a senior engineer unfamiliar with this area could read and walk away with a solid mental model. They should understand the architecture well enough to start working in it confidently. You have read-only access to the codebase.
 
-> Write an architectural explanation for a senior engineer unfamiliar with this area. Explore the codebase and establish a coherent mental model of its architecture, runtime flow, component responsibilities, ownership, and layering. The reader should understand the system well enough to start working in it confidently. Ground the explanation in source code references. Do not modify files.
+Keep the explanation within one subagent reply.
 
 ## 2. Present
 
-Present the resulting explanation. If delegated, light edits for clarity or context from the conversation are fine. Do not substantially rewrite the researcher's output.
+Present the subagent's output. Light edits for clarity or context from the conversation are fine. Do not substantially rewrite it.

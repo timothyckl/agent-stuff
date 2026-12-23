@@ -10,8 +10,8 @@ Trace the reasoning behind the target. Start with the commits, PR discussions, i
 
 ## Delegation
 
-Delegate context-intensive investigations to a researcher subagent when doing so would preserve the main context window. For independent lines of inquiry, optionally spawn multiple researchers in parallel.
+Handle small investigations directly. For context-intensive work, delegate independent questions about the decision to separate subagents when useful.
 
-Pass the investigation target, relevant context, and the investigative requirements above. Request synthesized findings with precise source references rather than raw material. Consolidate the findings into a coherent account of the decision and its rationale.
+Give each subagent a specific question, the target and its history, and the sources it should check. Grant only the tools needed to read those sources and tell it to track its work with `todo`. Ask for the strongest cited evidence, what it supports, and what remains unknown. Separate what the authors said from what the subagent infers.
 
-Handle small, targeted investigations directly.
+Consolidate the findings into one account. Use code to support an inference when the record is thin, not as proof of the original motivation.
