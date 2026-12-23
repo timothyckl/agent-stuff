@@ -1,31 +1,37 @@
 import { spawn } from "node:child_process";
-import { realpathSync, statSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join } from "node:path";
+import { lstatSync, realpathSync, statSync } from "node:fs";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { basename, dirname, isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
-import {
-	truncateHead,
-	type ExtensionAPI,
-	type ExtensionContext,
-	type JsonAgentSessionEvent,
-} from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext, JsonAgentSessionEvent } from "@earendil-works/pi-coding-agent";
 import { Container, Text, TruncatedText } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
-import { CHILD_CONFIG_ENV, type ChildConfig } from "./child-guard.ts";
+import { CHILD_CONFIG_ENV, REPORT_TOOL, type ChildConfig } from "./child-guard.ts";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const MAX_CONCURRENCY = 6;
 const MAX_LOCAL_CONCURRENCY = 1;
-const MAX_ANSWER_BYTES = 1_200;
-const MAX_ANSWER_LINES = 12;
 const SYSTEM_PROMPT = [
 	"You are a context-isolated delegate. Follow the task brief and stay within its scope.",
 	"Use todo to track delegated work and update the checklist as you progress.",
 	"Lead the final answer with the outcome. Include only material findings, verification, or blockers needed by the parent. Do not recap your process or repeat the checklist.",
-	`Keep the final answer under ${MAX_ANSWER_BYTES} UTF-8 bytes and ${MAX_ANSWER_LINES} lines.`,
+	`Keep the final reply brief. For a lengthy report, use ${REPORT_TOOL} and return the outcome and the report's absolute path. Do not repeat the report in the reply.`,
 ].join("\n");
+
+async function createRunDirectory(cwd: string) {
+	const project = join("/tmp", basename(cwd) || "root");
+	await mkdir(project, { recursive: true, mode: 0o700 });
+	const directory = lstatSync(project);
+	if (!directory.isDirectory() || directory.uid !== process.getuid?.() || (directory.mode & 0o022) !== 0) {
+		throw new Error(`Unsafe subagent report directory: ${project}`);
+	}
+	return mkdtemp(join(project, "pi-subagent-"));
+}
+
+function reportSlug(label: string) {
+	return label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, 64).replace(/-+$/, "") || "report";
+}
 
 function findExtensionFile(path: string): string | undefined {
 	try {
@@ -45,12 +51,13 @@ function resolveTools(pi: ExtensionAPI, requested: string[] | undefined) {
 	const active = new Set(pi.getActiveTools());
 	const registered = new Map(pi.getAllTools().map(tool => [tool.name, tool.sourceInfo.path]));
 	const todo = extensionFile(join(root, "..", "todo.ts"), "todo");
-	const tools: ChildConfig["tools"] = [{ name: "todo", source: todo }];
-	const extensions = new Set([todo]);
+	const guard = extensionFile(join(root, "child-guard.ts"), "Child guard");
+	const tools: ChildConfig["tools"] = [{ name: "todo", source: todo }, { name: REPORT_TOOL, source: guard }];
+	const extensions = new Set([todo, guard]);
 
 	const inheriting = requested === undefined;
 	for (const name of requested ?? active) {
-		if (name === "todo") continue;
+		if (name === "todo" || name === REPORT_TOOL) continue;
 		if (name === "subagent") {
 			if (inheriting) continue;
 			throw new Error("Nested subagent calls are not supported");
@@ -75,7 +82,6 @@ function resolveTools(pi: ExtensionAPI, requested: string[] | undefined) {
 		if (!builtin) extensions.add(source);
 	}
 
-	extensions.add(extensionFile(join(root, "child-guard.ts"), "Child guard"));
 	return { tools, extensions };
 }
 
@@ -96,30 +102,6 @@ function renderConfig(details: RunDetails | undefined): string {
 	const model = details.model?.replace(/^[^/]+\//, "") ?? "Pi default model";
 	const tools = details.tools ? ` · tools: ${details.tools.join(", ") || "none"}` : "";
 	return `model: ${model} · thinking: ${details.thinking}${tools}`;
-}
-
-function boundAnswer(text: string, modelLimit: boolean): string {
-	text = text.trim();
-	if (!text) return "";
-	const limit = { maxBytes: MAX_ANSWER_BYTES, maxLines: MAX_ANSWER_LINES };
-	if (!truncateHead(text, limit).truncated && !modelLimit) return text;
-
-	const notice = modelLimit ? "[Model output limit reached]" : "[Output truncated]";
-	const maxBytes = limit.maxBytes - Buffer.byteLength(`\n${notice}`);
-	const out = truncateHead(text, { maxBytes, maxLines: limit.maxLines - 1 });
-	let head = out.content;
-	if (out.firstLineExceedsLimit) {
-		// truncateHead keeps whole lines; keep a Unicode-safe prefix if the first line is too long.
-		let bytes = 0;
-		let end = 0;
-		for (const character of text) {
-			bytes += Buffer.byteLength(character);
-			if (bytes > maxBytes) break;
-			end += character.length;
-		}
-		head = text.slice(0, end);
-	}
-	return `${head.trimEnd()}\n${notice}`;
 }
 
 function readChecklist(details: unknown): ChecklistItem[] | undefined {
@@ -240,8 +222,8 @@ async function runPi(
 			if (message.stopReason === "error" || message.stopReason === "aborted") {
 				failure = (message.errorMessage || message.stopReason).slice(0, 4096);
 			} else if (message.stopReason === "stop" || message.stopReason === "length") {
-				const text = message.content.flatMap(block => block.type === "text" ? [block.text] : []).join("\n");
-				answer = boundAnswer(text, message.stopReason === "length");
+				const text = message.content.flatMap(block => block.type === "text" ? [block.text] : []).join("\n").trim();
+				answer = text && message.stopReason === "length" ? `${text}\n[Model output limit reached]` : text;
 			}
 		}
 	}
@@ -273,7 +255,6 @@ async function runPi(
 		if (failure || code !== 0) {
 			throw new Error(failure || stderr.trim() || `Child Pi exited with ${termination ?? `code ${code}`}`);
 		}
-		if (!answer.trim()) throw new Error("Child Pi returned no usable final answer");
 		return { answer, checklist };
 	} finally {
 		clearTimeout(killTimer);
@@ -302,14 +283,15 @@ export default function (pi: ExtensionAPI) {
 		promptGuidelines: [
 			"Open with the goal, then state the task. If the skill supplies a subagent prompt, pass it with the question or assignment it applies to. Point the subagent to the files it should read rather than pasting their contents. Include any context or constraints it needs that those files don’t provide.",
 			"For the inherited model, choose thinking from the subagent_thinking section. When the user supplies an exact model override, call subagent directly. If the user requests an override without an exact provider/modelId, ask for it rather than running model discovery.",
-			"Pass an explicit list containing only the tools the task needs. Use an empty list when only todo is needed. Omit tools only if the task needs the full set of eligible parent tools.",
+			"Pass an explicit list containing only the tools the task needs. Use an empty list when only the built-in subagent todo and report tools are needed. Omit tools only if the task needs the full set of eligible parent tools.",
 			"Parallel calls share the working directory; keep their edits from overlapping.",
+			"Use the subagent’s findings. Don’t repeat work it already completed.",
 		],
 		parameters: Type.Object({
 			task: Type.String({ minLength: 1, maxLength: 32_000 }),
 			tools: Type.Optional(Type.Array(Type.String({ minLength: 1 }), {
 				uniqueItems: true,
-				description: 'Use bare active parent tool names, e.g. ["read", "bash"], not ["functions.read", "functions.bash"]. Omit to inherit eligible parent tools; [] grants only todo.',
+				description: 'Use bare active parent tool names, e.g. ["read", "bash"], not ["functions.read", "functions.bash"]. Omit to inherit eligible parent tools; [] grants only todo and write_report.',
 			})),
 			model: Type.Optional(Type.String({ minLength: 1, description: "Exact provider/modelId. Defaults to the parent model." })),
 			thinking: Type.Optional(Type.String({ minLength: 1, description: "A level supported by the selected model. For the parent model, see subagent_thinking. Defaults to the parent's level, adjusted if needed." })),
@@ -364,7 +346,7 @@ export default function (pi: ExtensionAPI) {
 			container.addChild(new TruncatedText(`  ${context.keyHint("app.tools.expand", "to expand")}`, 0, 0));
 			return container;
 		},
-		async execute(_id, { task, tools: requested, model: modelOverride, thinking: thinkingOverride }, signal, onUpdate, ctx) {
+		async execute(_id, { task, tools: requested, model: modelOverride, thinking: thinkingOverride, summary }, signal, onUpdate, ctx) {
 			const model = modelOverride ?? (ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : null);
 			const isLocal = model?.startsWith("llama.cpp/") ?? false;
 			const thinking = thinkingOverride ?? ctx.thinkingLevel;
@@ -387,16 +369,20 @@ export default function (pi: ExtensionAPI) {
 				return fail(error);
 			}
 			const { tools, extensions } = loadout;
-			delegated = tools.map(({ name }) => name).filter(name => name !== "todo");
-			const config: ChildConfig = { model, thinking, tools };
+			delegated = tools.map(({ name }) => name).filter(name => name !== "todo" && name !== REPORT_TOOL);
 			onUpdate?.(result("", "queued"));
 
 			const run = () => slot(signal, async () => {
-				const dir = await mkdtemp(join(tmpdir(), "pi-subagent-"));
+				const dir = await createRunDirectory(ctx.cwd);
+				const internal = join(dir, "internal");
+				const reportPath = join(dir, `${reportSlug(summary?.trim() || task)}.md`);
+				const config: ChildConfig = { model, thinking, tools, reportPath };
+				let keepReport = false;
 				try {
-					const prompt = join(dir, "system.md");
-					const input = join(dir, "task.md");
-					const configPath = join(dir, "child.json");
+					await mkdir(internal, { mode: 0o700 });
+					const prompt = join(internal, "system.md");
+					const input = join(internal, "task.md");
+					const configPath = join(internal, "child.json");
 					await writeFile(prompt, SYSTEM_PROMPT, { mode: 0o600 });
 					await writeFile(input, `Task:\n${task}`, { mode: 0o600 });
 					await writeFile(configPath, JSON.stringify(config), { mode: 0o600 });
@@ -415,9 +401,14 @@ export default function (pi: ExtensionAPI) {
 						onUpdate?.(result(text, "running"));
 					});
 					checklist = finished.checklist;
+					keepReport = lstatSync(reportPath, { throwIfNoEntry: false })?.isFile() ?? false;
+					if (keepReport && !finished.answer.includes(reportPath)) {
+						return result([finished.answer, `Report: ${reportPath}`].filter(Boolean).join("\n\n"));
+					}
+					if (!finished.answer) throw new Error("Child Pi returned no usable final answer");
 					return result(finished.answer);
 				} finally {
-					await rm(dir, { recursive: true, force: true });
+					await rm(keepReport ? internal : dir, { recursive: true, force: true });
 				}
 			});
 			return (isLocal ? localSlot(signal, run) : run()).catch(fail);

@@ -1,12 +1,16 @@
 import { readFileSync, realpathSync, writeSync } from "node:fs";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { writeFile } from "node:fs/promises";
+import { withFileMutationQueue, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { Type } from "typebox";
 
 export const CHILD_CONFIG_ENV = "PI_SUBAGENT_CHILD_CONFIG";
+export const REPORT_TOOL = "write_report";
 
 export type ChildConfig = {
 	model: string | null;
 	thinking: string;
 	tools: Array<{ name: string; source: string }>;
+	reportPath: string;
 };
 
 function failStartup(message: string): never {
@@ -37,6 +41,20 @@ export default function (pi: ExtensionAPI) {
 	}
 	const names = config.tools.map(({ name }) => name);
 	const allowed = new Set(names);
+
+	pi.registerTool({
+		name: REPORT_TOOL,
+		label: "Write report",
+		description: "Save a lengthy Markdown report for the parent at the assigned temporary path. Call once with the completed report.",
+		parameters: Type.Object({ markdown: Type.String({ minLength: 1 }) }),
+		async execute(_id, { markdown }, signal) {
+			await withFileMutationQueue(config.reportPath, async () => {
+				signal?.throwIfAborted();
+				await writeFile(config.reportPath, markdown, { mode: 0o600, flag: "wx", signal });
+			});
+			return { content: [{ type: "text", text: config.reportPath }], details: {} };
+		},
+	});
 
 	function verifyTools() {
 		const registered = new Map(pi.getAllTools().map(tool => [tool.name, tool.sourceInfo.path]));

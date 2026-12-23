@@ -34,4 +34,4 @@ Open each brief with the goal, then state the task. If the active skill supplies
 
 Point the subagent to the files it needs rather than pasting their contents. Add any relevant decisions or constraints the child cannot recover from those files. Keep the brief short enough for the task and complete enough to stand on its own.
 
-Check delegated work before relying on it. Follow the active skill’s instructions for presenting or combining the results.
+You own every subagent’s work. Review the diff and write your own summary. Follow the active skill’s instructions for presenting or combining the results.
