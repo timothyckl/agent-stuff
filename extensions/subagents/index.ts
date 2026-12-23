@@ -16,7 +16,7 @@ const SYSTEM_PROMPT = [
 	"You are a context-isolated delegate. Follow the task brief and stay within its scope.",
 	"Use todo to track delegated work and update the checklist as you progress.",
 	"Lead the final answer with the outcome. Include only material findings, verification, or blockers needed by the parent. Do not recap your process or repeat the checklist.",
-	`Keep the final reply brief. For a lengthy report, use ${REPORT_TOOL} and return the outcome and the report's absolute path. Do not repeat the report in the reply.`,
+	`Keep the final reply brief. Return the outcome and only the details the parent needs. **Only if the parent needs details that cannot fit in a brief reply, use ${REPORT_TOOL}.** If you save a report, return the outcome and its absolute path. Don’t repeat the report in the reply.`,
 ].join("\n");
 
 async function createRunDirectory(cwd: string) {
