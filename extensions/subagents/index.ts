@@ -300,9 +300,8 @@ export default function (pi: ExtensionAPI) {
 		description: "Delegate a task to a fresh, context-isolated subagent.",
 		renderShell: "self",
 		promptGuidelines: [
-			"Write a self-contained task brief. Define the delegate's role, objective, context, scope, methodology, constraints, and expected deliverables. Scale the detail to the task.",
+			"Open with the goal, then state the task. If the skill supplies a subagent prompt, pass it with the question or assignment it applies to. Point the subagent to the files it should read rather than pasting their contents. Include any context or constraints it needs that those files don’t provide.",
 			"For the inherited model, choose thinking from the subagent_thinking section. When the user supplies an exact model override, call subagent directly. If the user requests an override without an exact provider/modelId, ask for it rather than running model discovery.",
-			"Subagents do not inherit conversation context or active skills. Include relevant instructions from active skills and tell the subagent to track its work with todo.",
 			"Pass an explicit list containing only the tools the task needs. Use an empty list when only todo is needed. Omit tools only if the task needs the full set of eligible parent tools.",
 			"Parallel calls share the working directory; keep their edits from overlapping.",
 		],
@@ -310,7 +309,7 @@ export default function (pi: ExtensionAPI) {
 			task: Type.String({ minLength: 1, maxLength: 32_000 }),
 			tools: Type.Optional(Type.Array(Type.String({ minLength: 1 }), {
 				uniqueItems: true,
-				description: "Exact names of the active parent tools needed for the task. Omit to inherit eligible parent tools. An empty list grants only todo.",
+				description: 'Use bare active parent tool names, e.g. ["read", "bash"], not ["functions.read", "functions.bash"]. Omit to inherit eligible parent tools; [] grants only todo.',
 			})),
 			model: Type.Optional(Type.String({ minLength: 1, description: "Exact provider/modelId. Defaults to the parent model." })),
 			thinking: Type.Optional(Type.String({ minLength: 1, description: "A level supported by the selected model. For the parent model, see subagent_thinking. Defaults to the parent's level, adjusted if needed." })),
