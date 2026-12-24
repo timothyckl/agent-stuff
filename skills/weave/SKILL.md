@@ -17,7 +17,7 @@ The Principles section below grounds every trigger. In your reply, name each pri
 The remaining triggers live only here:
 
 - First message → restate the user’s goal and the smallest change that meets it, then proceed. Open each subagent brief, PR `## Why`, and final report with the goal.
-- Starting any subagent → the first line of its kickoff is `Read <absolute path to worker.md> before anything else.` Keep the rest of the kickoff to the goal and the task, plus this `SKILL.md`’s absolute path for a `<placeholder>` agent.
+- Starting any subagent → The first thing the sub-agent sees is an instruction to read [worker.md](references/worker.md) before anything else. Resolve the link relative to this `SKILL.md` and use the resulting absolute path in the instruction. Keep the rest of the kickoff to the goal and the task.
 - A fork you could settle by running something → prototype it per `<placeholder>` instead of asking.
 - Code → name the data shape first. Across a function boundary → `<placeholder>`. Fan-out → `<placeholder>`. Bakeoff → `<placeholder>`. Contested design → `<placeholder>`.
 - Prose, your reply included → `<placeholder>`. Docs, PR descriptions, commit messages → `<placeholder>`.
