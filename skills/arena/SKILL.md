@@ -12,7 +12,7 @@ Open a `todo` list with one entry per phase, using these exact names in order: `
 
 Every candidate gets the same task brief, so the brief is the contract.
 
-1. State the artifact each candidate is producing. If called from `architect`, ask for competing designs, not implementation changes.
+1. State the artifact each candidate is producing. If called from [architect](../architect/SKILL.md), ask for competing designs, not implementation changes.
 2. Derive a rubric of 3–6 concrete, gradable criteria for this task. Use it to pick a base in Phase D. Candidates see the task, not the rubric.
 3. Use three runners by default:
 
@@ -22,7 +22,7 @@ Every candidate gets the same task brief, so the brief is the contract.
    | Qwen4-35B-A3B | `llama.cpp/ggml-org/Qwen4-35B-A3B-GGUF:Q4_K_M` | `high` |
    | Gemma 4 26B-A4B | `llama.cpp/ggml-org/gemma-4-26B-A4B-it-GGUF:Q8_0` | `medium` |
 
-   Use model and thinking settings supplied by the user or `weave` in place of these defaults. If a runner should inherit the parent model, omit `model` for that call. Use more runners when the task calls for more design directions, or repeat a model when the work benefits from multiple attempts rather than different model judgments.
+   Use model and thinking settings supplied by the user or [weave](../weave/SKILL.md) in place of these defaults. If a runner should inherit the parent model, omit `model` for that call. Use more runners when the task calls for more design directions, or repeat a model when the work benefits from multiple attempts rather than different model judgments.
 4. Give each candidate a separate output location: a Git worktree where possible, otherwise a path such as `/tmp/arena-<task>/candidate-1/`. Pi starts each child in the parent’s working directory, so give it the absolute output path and tell it to write only there.
 
 ## Phase B: Fan out
