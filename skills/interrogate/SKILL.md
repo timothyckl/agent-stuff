@@ -14,7 +14,9 @@ The scope is what the user names. Otherwise it is the branch diff from its merge
 
 ## Fan out
 
-In **[arena](../arena/SKILL.md)**, run steps 3 and 4 of [Phase A](../arena/SKILL.md#phase-a-frame) and all of [Phase B](../arena/SKILL.md#phase-b-fan-out), with four changes. Read the `interrogate reviewers` line in place of `arena runners`. Copy the scope's uncommitted changes into each worktree. Spawn subagents with their appropriate tools. In place of the arena task and rationale, give each adversary the scope, the intent, and this brief:
+Follow step 4 of **[Arena Phase A](../arena/SKILL.md#phase-a-frame)** for isolated output locations and **[Phase B](../arena/SKILL.md#phase-b-fan-out)** for dispatch. Use three reviewers by default, but use the parent model instead of Arena’s default runner models. Omit `model` from each `subagent` call and set `thinking` explicitly to the highest level listed for the parent model in `subagent_thinking`.
+
+Copy the scope's uncommitted changes into each worktree. Give each reviewer only the tools it needs. In place of the Arena task and rationale, give each reviewer the scope, the intent, and this brief:
 
 > Break this change. Prove each finding with a run against the real code, such as a failing test, a repro script, or command output that shows the wrong behavior. For a design or plan, run a prototype or probe the current tree. Keep repros in your own worktree. Report each finding with a title, the exact command, the output it printed, and the output the intent requires. Leave out anything you did not run. That covers style, naming, structure, and risks that need a future change to matter. No findings is a valid result.
 
