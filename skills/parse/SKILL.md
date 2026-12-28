@@ -1,6 +1,6 @@
 ---
 name: parse
-description: "Extract text, tables, or other content from documents. Currently supports PDF only."
+description: Use when you need to read a local file. Do not use for content accessed online.
 disable-model-invocation: false
 ---
 
