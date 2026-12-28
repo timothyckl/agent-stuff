@@ -1,8 +1,3 @@
----
-name: agent-browser
-description: Use a real browser to interact with a webpage, complete a local HTML quiz, test a web UI, reproduce an interaction bug, or verify rendered layout and capture screenshots. Skip for ordinary web research, static text extraction, or source-only review.
----
-
 # Browser use
 
 ## When to use this skill
@@ -36,12 +31,12 @@ snapshot after navigation, a tab switch, or a change to the controls.
 Use the same session name on every call. Close only the session you
 opened, unless the user wants it left open.
 
-Load a reference only when it applies:
+Load a reference only when it applies. Paths are relative to the skill directory:
 
-- [UI workflows](references/ui.md): forms, filters, and changing controls.
-- [Visual checks](references/visual.md): screenshots and layout verification.
-- [Signed-in and live sites](references/live-sites.md): login, private data,
-  and actions that affect other people or systems.
+- `references/ui.md`: forms, filters, and changing controls.
+- `references/visual.md`: screenshots and layout verification.
+- `references/live-sites.md`: login, private data, and actions that affect other
+  people or systems.
 
 If you need syntax not shown here, run `agent-browser skills get core`.
 If the CLI or browser runtime is missing, report that instead of installing it.

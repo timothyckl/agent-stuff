@@ -1,8 +1,3 @@
----
-name: native-ui
-description: Inspect and verify native macOS app windows, dialogs, menus, and controls. Use for native UI behavior and layout checks, including native IDE windows. Skip for browser pages, CLI and TUI behavior, and source-only review.
----
-
 # Native UI
 
 Use `/usr/bin/osascript` through `bash` to query System Events and its macOS Accessibility interface. Use Pi's screenshot tools to see what actually rendered. No additional tools are required.

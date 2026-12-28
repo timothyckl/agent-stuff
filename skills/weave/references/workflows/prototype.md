@@ -12,7 +12,7 @@ Unlike the [Laziness Protocol](../principles/laziness-protocol.md), prototyping 
    - Do not introduce production frameworks, tests, or abstractions.
 4. When comparing alternatives, label each variant and provide a shared mechanism for switching between them using buttons or a keypress. Follow the [Exhaust the Design Space](../principles/exhaust-the-design-space.md) principle.
 5. Verify each variant using the appropriate method.
-   - For visual decisions, capture screenshots and interact with each variant. Use [agent-browser](../../../agent-browser/SKILL.md) for browser variants and [native-ui](../../../native-ui/SKILL.md) for native macOS variants.
+   - For visual decisions, capture screenshots and interact with each variant. Use [ui](../../../ui/SKILL.md) for browser or native macOS variants.
    - For behavioral or timing decisions, observe the behavior by logging timings, printing outputs, or watching the render.
    - Use direct observation rather than test assertions.
 6. Present the alternatives, tradeoffs, and recommendation. The deliverables are the design decision and the disposable prototype. Use [Feature](feature.md) for implementation or [architect](../../../architect/SKILL.md) for architectural design.

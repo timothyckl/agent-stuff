@@ -22,7 +22,7 @@ The remaining triggers live only here:
 - Code → name the data shape first with [Model the Domain](references/principles/model-the-domain.md). Across a function boundary → [architect](../architect/SKILL.md). Fan-out → [swarm](../swarm/SKILL.md). Bakeoff → [arena](../arena/SKILL.md). Contested design → [interrogate](../interrogate/SKILL.md).
 - Prose, your reply included → [unslop](../unslop/SKILL.md). Docs, PR descriptions, commit messages → `<placeholder>`.
 - Before commit → run [unslop](../unslop/SKILL.md) on the diff. Before review → `<placeholder>`.
-- Shipping browser UI → [agent-browser](../agent-browser/SKILL.md). Shipping native macOS UI → [native-ui](../native-ui/SKILL.md). Shipping CLI / TUI → `<placeholder>`.
+- Shipping browser or native macOS UI → [ui](../ui/SKILL.md). Shipping CLI / TUI → `<placeholder>`.
 - A number you measured → the benchmark checklist (`<placeholder>`).
 - PR status → the `<placeholder>` playbook. Landing a green stack → the `<placeholder>` playbook.
 - Bot review comments → judge each on its merits.
