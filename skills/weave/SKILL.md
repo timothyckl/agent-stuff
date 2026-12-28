@@ -57,6 +57,14 @@ The remaining triggers live only here:
 
 - [Guard the Context Window](references/principles/guard-the-context-window.md). When large outputs, long files, repeated reads, or parallel planning fill the context window, delegate the bulky work and keep only summaries in the main thread.
 
+## Workflows
+
+- [Prototype](references/workflows/prototype.md). Build a disposable experiment to settle a design or behavior decision before implementing it.
+- [Feature](references/workflows/feature.md). Design, delegate, and verify work that adds behavior.
+- [Bug fix](references/workflows/bug-fix.md). Reproduce the failure, confirm its cause with runtime evidence, and verify the fix with the original reproduction.
+- [Refactoring](references/workflows/refactoring.md). Capture current behavior before restructuring and verify that it stays the same.
+- [Opening a PR](references/workflows/opening-a-pr.md). Prepare ordered commits and a concise PR with verification evidence.
+
 ## Subagents
 
 Open each brief with the goal, then state the task. If the active skill supplies a prompt for the subagent, pass it as written with the question or assignment it applies to.
