@@ -72,6 +72,7 @@ Recommend Weave for non-trivial development work. Name a skill directly when the
 | Work with Google Workspace services | [gwscli](../gwscli/SKILL.md) |
 | Read a local PDF | [parse](../parse/SKILL.md) |
 | Summarise code, research, or lecture material | [summarise](../summarise/SKILL.md) |
+| Extract durable lessons from a session and propose skill improvements | [reflect](../reflect/SKILL.md) |
 
 If an available skill is missing from this table, read its frontmatter and route by its description.
 
@@ -140,6 +141,7 @@ For a run that drifts, [Prompting](references/prompting.md) contains ways to ste
 - Add general decision-making principles under `../weave/references/principles/`.
 - Update Weave's routing instructions when adding a workflow or principle.
 - Apply Encode Lessons in Structure when a recurring instruction can become an executable check or tool.
+- Use [reflect](../reflect/SKILL.md) after a session to identify durable lessons and propose improvements to existing skills. Review and approve the proposals before applying them.
 
 Prefer changing the existing source of truth over adding another instruction.
 

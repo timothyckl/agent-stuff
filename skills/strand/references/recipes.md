@@ -57,3 +57,4 @@ Replace the placeholders with actual goals, paths, constraints, and completion c
 - `/skill:weave Create a reusable workflow for <task>.`
 - `/skill:weave Apply Encode Lessons in Structure to <recurring mistake>.`
 - `/init Update the project instructions with the conventions established during this task.`
+- `/skill:reflect Extract durable lessons from this session and propose improvements to the skills we used.`
