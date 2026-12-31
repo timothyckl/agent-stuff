@@ -6,4 +6,6 @@ When verification fails, check the verification method before modifying the impl
 
 Prefer reproducible verification using existing tests, commands, or temporary scripts. Keep temporary verification artifacts outside the repository and report the results to the user.
 
+If the project lacks a reusable way to verify user-facing behavior, use [create-verification-skill](../../../create-verification-skill/SKILL.md). If its existing verification skill no longer matches the application, use [maintain-verification-skill](../../../maintain-verification-skill/SKILL.md).
+
 Commit verification scripts or tests only when they provide lasting value to the project.
