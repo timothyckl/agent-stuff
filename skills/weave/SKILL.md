@@ -24,8 +24,8 @@ The remaining triggers live only here:
 - Before commit → run [unslop](../unslop/SKILL.md) on the diff. Before review → [no-comments](../no-comments/SKILL.md).
 - Shipping browser or native macOS UI → [ui](../ui/SKILL.md). Shipping CLI / TUI → [cli](../cli/SKILL.md).
 - A number you measured → [benchmark-checklist](../benchmark-checklist/SKILL.md).
-- PR status → the `<placeholder>` playbook. Landing a green stack → the `<placeholder>` playbook.
-- Bot review comments → judge each on its merits.
+- PR status → [Babysit](references/workflows/babysit.md). Landing a green stack → [Shipping](references/workflows/shipping.md).
+- Review comments → evaluate each on its merits using [Review Triage](references/review-triage.md).
 - Long or unattended work → [show-me-your-work](../show-me-your-work/SKILL.md).
 
 ## Principles
@@ -58,6 +58,14 @@ The remaining triggers live only here:
 
 - [Guard the Context Window](references/principles/guard-the-context-window.md). When large outputs, long files, repeated reads, or parallel planning fill the context window, delegate the bulky work and keep only summaries in the main thread.
 
+## Subagents
+
+Open each brief with the goal, then state the task. If the active skill supplies a prompt for the subagent, pass it as written with the question or assignment it applies to.
+
+Point the subagent to the files it needs rather than pasting their contents. Add any relevant decisions or constraints the child cannot recover from those files. Keep the brief short enough for the task and complete enough to stand on its own.
+
+You own every subagent’s work. Review the diff and write your own summary. Follow the active skill’s instructions for presenting or combining the results.
+
 ## Workflows
 
 - [Prototype](references/workflows/prototype.md). Build a disposable experiment to settle a design or behavior decision before implementing it.
@@ -68,11 +76,5 @@ The remaining triggers live only here:
 - [Hillclimb](references/workflows/hillclimb.md). Improve one metric through a series of measured experiments, keeping only changes that clear the noise and preserve behavior.
 - [Autonomous run](references/workflows/autonomous-run.md). Work toward a checkable exit condition, waking on an event or a timed check and logging each iteration.
 - [Opening a PR](references/workflows/opening-a-pr.md). Prepare ordered commits and a concise PR with verification evidence.
-
-## Subagents
-
-Open each brief with the goal, then state the task. If the active skill supplies a prompt for the subagent, pass it as written with the question or assignment it applies to.
-
-Point the subagent to the files it needs rather than pasting their contents. Add any relevant decisions or constraints the child cannot recover from those files. Keep the brief short enough for the task and complete enough to stand on its own.
-
-You own every subagent’s work. Review the diff and write your own summary. Follow the active skill’s instructions for presenting or combining the results.
+- [Babysit](references/workflows/babysit.md). Address review findings and CI failures until a PR is merge-ready.
+- [Shipping](references/workflows/shipping.md). Independently verify and merge PRs in dependency order.
