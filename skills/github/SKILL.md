@@ -1,6 +1,6 @@
 ---
 name: github
-description: Use when asked to inspect, draft, create, triage, or update a GitHub issue or pull request, or to check CI status or investigate a specific GitHub Actions run or check. Do not use for Git-only work, general explanations, or incidental mentions of GitHub, PRs, or CI.
+description: Use when asked to inspect, draft, create, triage, monitor, or update a GitHub issue or pull request, or to check CI status or investigate a specific GitHub Actions run or check. Do not use for Git-only work, general explanations, or incidental mentions of GitHub, PRs, or CI.
 ---
 
 # GitHub
