@@ -2,6 +2,8 @@
 
 **You own what lands. Verify each PR independently, land only the verified run from the root, and leave the stack unchanged while it lands.**
 
+Invoking Shipping explicitly authorizes merging the verified run and performing the ordinary PR updates and pushes required to land it. Force-pushes require separate explicit authorization.
+
 1. **Verify each PR independently before it lands.** Use [github](../../../github/SKILL.md). One fresh verifier subagent per PR runs the change as a user would, comparing base against head with the project-local verification skill, [ui](../../../ui/SKILL.md), [cli](../../../cli/SKILL.md), or an appropriate verification harness.
 
    Each verifier returns `PASS`, `PASS+NOTES`, or `FAIL`, with the base and head SHAs and supporting evidence. Only a verdict from a subagent that did not write the code counts. Notes must be non-blocking for `PASS+NOTES`. Review the evidence and post the verdict on the PR. Green CI and an approving bot review are not independent verification.
