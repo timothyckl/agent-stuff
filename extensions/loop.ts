@@ -2,10 +2,13 @@ import { StringEnum } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { getKeybindings } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
+import { SUBAGENT_EVENTS, type SubagentClaim, type SubagentCompletion } from "./subagents/events.ts";
 
 const usage = "/loop [<interval>] <prompt> | /loop stop | /loop status (interval units: s, m, h)";
 const units = { s: 1_000, m: 60_000, h: 3_600_000 };
 const maxInterval = 2_147_483_647;
+const wakePrefix = "\0wake:";
+const handle = Type.String({ minLength: 1, description: "Background subagent handle (watch only)" });
 const startOptions = Type.Object({
 	goal: Type.String({ pattern: "\\S", description: "What to work toward (start only)" }),
 	until: Type.String({ pattern: "\\S", description: "Explicit completion condition and any required evidence (start only)" }),
@@ -15,18 +18,23 @@ const parameters = Type.Union([
 	Type.Object({ action: Type.Literal("start"), ...startOptions.properties }, { additionalProperties: false }),
 	Type.Object({ action: Type.Literal("stop") }, { additionalProperties: false }),
 	Type.Object({ action: Type.Literal("status") }, { additionalProperties: false }),
+	Type.Object({ action: Type.Literal("watch"), handle }, { additionalProperties: false }),
+	Type.Object({ action: Type.Literal("unwatch") }, { additionalProperties: false }),
 ], {
 	// Some providers only use the root object fields when presenting the schema to the model.
 	type: "object",
 	properties: {
-		action: StringEnum(["start", "stop", "status"] as const),
+		action: StringEnum(["start", "stop", "status", "watch", "unwatch"] as const),
 		...Type.Partial(startOptions).properties,
+		handle: Type.Optional(handle),
 	},
 	required: ["action"],
 	additionalProperties: false,
 });
 
-type Loop = { goal: string; until?: string; intervalMs: number; iteration: number; nextAt?: number };
+type WatchOutcome = Exclude<SubagentCompletion, { status: "cancelled" }>;
+type Watcher = { id: string; ctx: ExtensionContext; outcome?: WatchOutcome };
+type Loop = { goal: string; until?: string; intervalMs: number; iteration: number; nextAt?: number; watcher?: Watcher };
 
 function prompt(loop: Loop): string {
 	return [
@@ -42,6 +50,8 @@ function prompt(loop: Loop): string {
 export default function (pi: ExtensionAPI) {
 	let active: Loop | undefined;
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	let wakeTicket: { id: number; loop: Loop } | undefined;
+	let lastWakeId = 0;
 	let unsubscribeInput: (() => void) | undefined;
 
 	function label(loop: Loop): string {
@@ -54,7 +64,9 @@ export default function (pi: ExtensionAPI) {
 
 	function status(): string {
 		if (!active) return "No active loop.";
-		return `${label(active)}\nGoal: ${active.goal}\nCompletion condition: ${active.until ?? "As stated in the prompt"}\nInterval: ${active.intervalMs} ms`;
+		const watcher = active.watcher;
+		return `${label(active)}\nGoal: ${active.goal}\nCompletion condition: ${active.until ?? "As stated in the prompt"}\nInterval: ${active.intervalMs} ms`
+			+ (watcher ? `\nWatcher: ${watcher.id} (${watcher.outcome?.status ?? "pending"})` : "");
 	}
 
 	function clearTimer() {
@@ -62,14 +74,92 @@ export default function (pi: ExtensionAPI) {
 		timer = undefined;
 	}
 
+	function removeWatcher(loop: Loop) {
+		const watcher = loop.watcher;
+		loop.watcher = undefined;
+		if (watcher && !watcher.outcome) pi.events.emit(SUBAGENT_EVENTS.cancel, { id: watcher.id });
+	}
+
 	function stop(ctx: ExtensionContext, reason?: string): string {
-		if (!active) return "No active loop.";
-		const { iteration } = active;
+		const loop = active;
+		if (!loop) return "No active loop.";
 		active = undefined;
 		clearTimer();
+		wakeTicket = undefined;
+		removeWatcher(loop);
 		updateStatus(ctx);
-		return `Loop stopped at iteration ${iteration}.${reason ? ` ${reason}` : ""}`;
+		return `Loop stopped at iteration ${loop.iteration}.${reason ? ` ${reason}` : ""}`;
 	}
+
+	function scheduleWake(ctx: ExtensionContext, retryDelay = 0) {
+		const loop = active;
+		if (loop?.nextAt === undefined || wakeTicket) return;
+		clearTimer();
+		const delay = loop.watcher?.outcome ? 0 : Math.ceil(loop.nextAt - performance.now());
+		timer = setTimeout(() => {
+			timer = undefined;
+			if (active !== loop) return;
+			if (!ctx.isIdle()) {
+				// Manual compaction can be busy without an agent_start event.
+				scheduleWake(ctx, 100);
+				return;
+			}
+			const ticket = { id: ++lastWakeId, loop };
+			wakeTicket = ticket;
+			// Coalesce completions ready in this event-loop turn. Use command dispatch so Pi can
+			// defer until settled handlers finish, then recheck the ticket before starting a run.
+			setImmediate(() => {
+				if (wakeTicket === ticket) {
+					pi.sendUserMessage(`/loop ${wakePrefix}${ticket.id}`, { expandPromptTemplates: true });
+				}
+			});
+		}, Math.max(retryDelay, delay));
+	}
+
+	function resume(ctx: ExtensionContext, loop: Loop) {
+		if (active !== loop || loop.nextAt === undefined) return;
+		const outcome = loop.watcher?.outcome;
+		const idle = ctx.isIdle();
+		if (!idle || (!outcome && performance.now() < loop.nextAt)) {
+			scheduleWake(ctx, idle ? 0 : 100);
+			return;
+		}
+		clearTimer();
+		loop.nextAt = undefined;
+		if (outcome) loop.watcher = undefined;
+		loop.iteration++;
+		updateStatus(ctx);
+		let reason = "heartbeat";
+		if (outcome?.status === "completed") {
+			reason = `watcher ${outcome.id} completed. Check the result against the event you asked it to watch for.\n\nWatcher result:\n${outcome.result}`;
+		} else if (outcome?.status === "failed") {
+			reason = `watcher ${outcome.id} failed. This does not mean the watched event occurred.\n\nWatcher error:\n${outcome.error}`;
+		}
+		pi.sendMessage({ customType: "loop", content: `${prompt(loop)}\n\nWake reason: ${reason}`, display: false }, { triggerTurn: true });
+	}
+
+	function watch(ctx: ExtensionContext, id: string) {
+		const loop = active;
+		if (!loop?.intervalMs) throw new Error("Start a loop with a positive heartbeat interval before attaching a watcher.");
+		if (loop.watcher) throw new Error("This loop already has a watcher. Use unwatch before replacing it.");
+		const lookup: { state?: Parameters<SubagentClaim["reply"]>[0] } = {};
+		pi.events.emit(SUBAGENT_EVENTS.claim, { id, reply: (state) => { lookup.state = state; } } satisfies SubagentClaim);
+		const state = lookup.state;
+		if (!state) throw new Error("Unknown, already watched, or expired background subagent handle.");
+		if (state.status === "cancelled") throw new Error("This background subagent was cancelled.");
+		loop.watcher = { id, ctx, outcome: state.status === "running" ? undefined : { id, ...state } };
+		scheduleWake(ctx);
+		return `Watching background subagent ${id}.`;
+	}
+
+	pi.events.on(SUBAGENT_EVENTS.finished, data => {
+		const outcome = data as SubagentCompletion;
+		const watcher = active?.watcher;
+		if (!active || !watcher || watcher.id !== outcome.id || watcher.outcome) return;
+		if (outcome.status === "cancelled") active.watcher = undefined;
+		else watcher.outcome = outcome;
+		scheduleWake(watcher.ctx);
+	});
 
 	function start(ctx: ExtensionContext, goal: string, until?: string, intervalMs = 0): Loop {
 		if (active) throw new Error("A loop is already active. Stop it before starting another.");
@@ -91,6 +181,14 @@ export default function (pi: ExtensionAPI) {
 		description: `Start, inspect, or stop a session loop. Usage: ${usage}`,
 		handler: async (args, ctx) => {
 			args = args.trim();
+			if (args.startsWith(wakePrefix)) {
+				const ticket = wakeTicket;
+				if (ticket && args === `${wakePrefix}${ticket.id}`) {
+					wakeTicket = undefined;
+					resume(ctx, ticket.loop);
+				}
+				return;
+			}
 			if (args === "status") {
 				ctx.ui.notify(status(), "info");
 				return;
@@ -120,7 +218,7 @@ export default function (pi: ExtensionAPI) {
 	pi.registerTool({
 		name: "loop",
 		label: "Loop",
-		description: 'Start, inspect, or stop a session loop. Use "start" only at the user\'s request with goal, until, and an optional interval in milliseconds. Use only the action field for "status" and "stop". Stop when the condition is met or work is blocked, then report the outcome.',
+		description: 'Start, inspect, or stop a session loop. Use "start" only at the user\'s request with goal, until, and an optional interval in milliseconds. Use "watch" with a background subagent handle to wake a delayed loop on completion, or "unwatch" to cancel its watcher and keep the heartbeat. Watchers are one-shot. Stop when the condition is met or work is blocked, then report the outcome.',
 		parameters,
 		executionMode: "sequential",
 		async execute(_id, params, signal, _update, ctx) {
@@ -128,14 +226,23 @@ export default function (pi: ExtensionAPI) {
 			let text: string;
 			if (params.action === "start") text = prompt(start(ctx, params.goal, params.until, params.interval));
 			else if (params.action === "stop") text = stop(ctx);
-			else text = status();
+			else if (params.action === "watch") text = watch(ctx, params.handle);
+			else if (params.action === "unwatch") {
+				if (!active?.watcher) text = "No loop watcher.";
+				else {
+					removeWatcher(active);
+					scheduleWake(ctx);
+					text = "Loop watcher cancelled. The heartbeat is still active.";
+				}
+			} else text = status();
 			return { content: [{ type: "text", text }], details: undefined };
 		},
 	});
 
 	pi.on("agent_before_settle", (event, ctx) => {
 		if (!active) return;
-		if (event.outcome !== "completed" || !pi.getActiveTools().includes("loop")) {
+		const keepWaiting = event.outcome === "error" && active.nextAt !== undefined && active.watcher !== undefined;
+		if ((event.outcome !== "completed" && !keepWaiting) || !pi.getActiveTools().includes("loop")) {
 			const reason = event.outcome === "completed" ? "The loop tool is inactive." : `Agent run ended with outcome: ${event.outcome}.`;
 			ctx.ui.notify(stop(ctx, reason), "warning");
 			return;
@@ -160,24 +267,11 @@ export default function (pi: ExtensionAPI) {
 			ctx.ui.notify(stop(ctx, "Cancelled."), "info");
 			return;
 		}
-		if (!loop.intervalMs || timer !== undefined) return;
+		if (!loop.intervalMs) return;
 
 		loop.nextAt ??= performance.now() + loop.intervalMs;
 		updateStatus(ctx);
-		const resume = () => {
-			if (active !== loop) return;
-			timer = undefined;
-			if (!ctx.isIdle()) {
-				// For example, a manual compaction can be busy without an agent_start event.
-				timer = setTimeout(resume, 100);
-				return;
-			}
-			loop.nextAt = undefined;
-			loop.iteration++;
-			updateStatus(ctx);
-			pi.sendMessage({ customType: "loop", content: prompt(loop), display: false }, { triggerTurn: true });
-		};
-		timer = setTimeout(resume, Math.max(0, Math.ceil(loop.nextAt - performance.now())));
+		scheduleWake(ctx);
 	});
 
 	pi.on("session_start", (_event, ctx) => {

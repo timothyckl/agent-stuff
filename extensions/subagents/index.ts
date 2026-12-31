@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { lstatSync, realpathSync, statSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
@@ -8,10 +9,12 @@ import type { ExtensionAPI, ExtensionContext, JsonAgentSessionEvent } from "@ear
 import { Container, Text, TruncatedText } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { CHILD_CONFIG_ENV, REPORT_TOOL, type ChildConfig } from "./child-guard.ts";
+import { SUBAGENT_EVENTS, type SubagentClaim, type SubagentCompletion, type SubagentOutcome } from "./events.ts";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const MAX_CONCURRENCY = 6;
 const MAX_LOCAL_CONCURRENCY = 1;
+const RECENT_BACKGROUND_RESULTS = 32;
 const SYSTEM_PROMPT = [
 	"You are a context-isolated delegate. Follow the task brief and stay within its scope.",
 	"Use todo to track delegated work and update the checklist as you progress.",
@@ -95,6 +98,7 @@ type RunDetails = Pick<ChildConfig, "model" | "thinking"> & {
 	tools?: string[];
 	status?: "queued" | "running";
 	checklist?: ChecklistItem[];
+	backgroundId?: string;
 };
 
 function renderConfig(details: RunDetails | undefined): string {
@@ -265,6 +269,34 @@ async function runPi(
 export default function (pi: ExtensionAPI) {
 	const slot = limiter(MAX_CONCURRENCY);
 	const localSlot = limiter(MAX_LOCAL_CONCURRENCY);
+	const jobs = new Map<string, { controller: AbortController; done: Promise<void>; claimed?: boolean }>();
+	const recent = new Map<string, SubagentOutcome>();
+
+	pi.events.on(SUBAGENT_EVENTS.claim, (data) => {
+		const { id, reply } = data as SubagentClaim;
+		const job = jobs.get(id);
+		const state = recent.get(id);
+		if (job && !job.claimed) {
+			job.claimed = true;
+			reply({ status: "running" });
+		} else if (state) {
+			recent.delete(id);
+			reply(state);
+		}
+	});
+	pi.events.on(SUBAGENT_EVENTS.cancel, (data) => {
+		jobs.get((data as { id: string }).id)?.controller.abort();
+	});
+
+	async function clearBackground() {
+		const running = [...jobs.values()];
+		jobs.clear();
+		recent.clear();
+		for (const { controller } of running) controller.abort();
+		await Promise.allSettled(running.map(({ done }) => done));
+	}
+	pi.on("session_tree", clearBackground);
+	pi.on("session_shutdown", clearBackground);
 
 	pi.on("before_agent_start", ({ systemPromptOptions: options }, ctx) => {
 		const visible = options.selectedTools?.includes("subagent") && !options.hiddenTools?.includes("subagent");
@@ -286,9 +318,11 @@ export default function (pi: ExtensionAPI) {
 			"Pass an explicit list containing only the tools the task needs. Use an empty list when only the built-in subagent todo and report tools are needed. Omit tools only if the task needs the full set of eligible parent tools.",
 			"Parallel calls share the working directory; keep their edits from overlapping.",
 			"Use the subagent’s findings. Don’t repeat work it already completed.",
+			"For a watcher, use background: true and tell it what event to wait for and what evidence to return. Attach its handle to a delayed loop with loop action watch.",
 		],
 		parameters: Type.Object({
 			task: Type.String({ minLength: 1, maxLength: 32_000 }),
+			background: Type.Optional(Type.Boolean({ description: "Return a session-local handle instead of waiting for completion. Interactive and RPC sessions only." })),
 			tools: Type.Optional(Type.Array(Type.String({ minLength: 1 }), {
 				uniqueItems: true,
 				description: 'Use bare active parent tool names, e.g. ["read", "bash"], not ["functions.read", "functions.bash"]. Omit to inherit eligible parent tools; [] grants only todo and write_report.',
@@ -333,7 +367,7 @@ export default function (pi: ExtensionAPI) {
 
 			const status = context.isError
 				? theme.fg("error", "✗ Failed")
-				: theme.fg("success", "✓ Done");
+				: details?.backgroundId ? "Background" : theme.fg("success", "✓ Done");
 			const line = `  ${status}${config ? theme.fg("muted", ` · ${config}`) : ""}`;
 			if (expanded) {
 				const output = [line, checklistText && theme.fg("muted", checklistText), text && theme.fg("muted", text)]
@@ -346,15 +380,16 @@ export default function (pi: ExtensionAPI) {
 			container.addChild(new TruncatedText(`  ${context.keyHint("app.tools.expand", "to expand")}`, 0, 0));
 			return container;
 		},
-		async execute(_id, { task, tools: requested, model: modelOverride, thinking: thinkingOverride, summary }, signal, onUpdate, ctx) {
+		async execute(_id, { task, tools: requested, model: modelOverride, thinking: thinkingOverride, summary, background }, signal, onUpdate, ctx) {
 			const model = modelOverride ?? (ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : null);
 			const isLocal = model?.startsWith("llama.cpp/") ?? false;
 			const thinking = thinkingOverride ?? ctx.thinkingLevel;
 			let delegated: string[] | undefined;
 			let checklist: ChecklistItem[] | undefined;
+			let backgroundId: string | undefined;
 			const result = (text: string, status?: RunDetails["status"], isError = false) => ({
 				content: [{ type: "text" as const, text }],
-				details: { model, thinking, tools: delegated, status, checklist } satisfies RunDetails,
+				details: { model, thinking, tools: delegated, status, checklist, backgroundId } satisfies RunDetails,
 				isError,
 			});
 			const fail = (error: unknown) => {
@@ -362,6 +397,10 @@ export default function (pi: ExtensionAPI) {
 				return result(error instanceof Error ? error.message : String(error), undefined, true);
 			};
 
+			if (background && (ctx.mode === "print" || ctx.mode === "json")) {
+				return fail(new Error("Background subagents require an interactive or RPC session."));
+			}
+			signal?.throwIfAborted();
 			let loadout: ReturnType<typeof resolveTools>;
 			try {
 				loadout = resolveTools(pi, requested);
@@ -370,10 +409,14 @@ export default function (pi: ExtensionAPI) {
 			}
 			const { tools, extensions } = loadout;
 			delegated = tools.map(({ name }) => name).filter(name => name !== "todo" && name !== REPORT_TOOL);
-			onUpdate?.(result("", "queued"));
+			const controller = background ? new AbortController() : undefined;
+			const runSignal = controller && signal ? AbortSignal.any([controller.signal, signal]) : controller?.signal ?? signal;
+			const progress = background ? undefined : onUpdate;
+			const cwd = ctx.cwd;
+			progress?.(result("", "queued"));
 
-			const run = () => slot(signal, async () => {
-				const dir = await createRunDirectory(ctx.cwd);
+			const run = () => slot(runSignal, async () => {
+				const dir = await createRunDirectory(cwd);
 				const internal = join(dir, "internal");
 				const reportPath = join(dir, `${reportSlug(summary?.trim() || task)}.md`);
 				const config: ChildConfig = { model, thinking, tools, reportPath };
@@ -395,10 +438,10 @@ export default function (pi: ExtensionAPI) {
 						...(model === null ? [] : ["--model", model]),
 						"--thinking", thinking, "--append-system-prompt", prompt, `@${input}`,
 					];
-					onUpdate?.(result("", "running"));
-					const finished = await runPi(args, ctx.cwd, configPath, signal, (text, tasks) => {
+					progress?.(result("", "running"));
+					const finished = await runPi(args, cwd, configPath, runSignal, (text, tasks) => {
 						checklist = tasks;
-						onUpdate?.(result(text, "running"));
+						progress?.(result(text, "running"));
 					});
 					checklist = finished.checklist;
 					keepReport = lstatSync(reportPath, { throwIfNoEntry: false })?.isFile() ?? false;
@@ -411,7 +454,28 @@ export default function (pi: ExtensionAPI) {
 					await rm(keepReport ? internal : dir, { recursive: true, force: true });
 				}
 			});
-			return (isLocal ? localSlot(signal, run) : run()).catch(fail);
+			const runChild = () => isLocal ? localSlot(runSignal, run) : run();
+			if (!controller) return runChild().catch(fail);
+
+			const id = randomUUID();
+			backgroundId = id;
+			const done = runChild().then<SubagentOutcome, SubagentOutcome>(
+				(value) => ({ status: "completed", result: value.content[0].text }),
+				(error) => ({ status: "failed", error: error instanceof Error ? error.message : String(error) }),
+			).then((outcome) => {
+				const job = jobs.get(id);
+				if (!job) return; // The branch or session was left.
+				jobs.delete(id);
+				if (runSignal?.aborted) outcome = { status: "cancelled" };
+				// A short result history lets a fast child finish before its handle is attached to a loop.
+				if (!job.claimed) {
+					recent.set(id, outcome);
+					if (recent.size > RECENT_BACKGROUND_RESULTS) recent.delete(recent.keys().next().value!);
+				}
+				pi.events.emit(SUBAGENT_EVENTS.finished, { id, ...outcome } satisfies SubagentCompletion);
+			});
+			jobs.set(id, { controller, done });
+			return result(`Background subagent handle: ${id}`);
 		},
 	});
 }
