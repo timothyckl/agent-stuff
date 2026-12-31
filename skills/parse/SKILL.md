@@ -1,6 +1,6 @@
 ---
 name: parse
-description: Use when you need to read a local file. Do not use for content accessed online.
+description: Use to read local PDFs only.
 disable-model-invocation: false
 ---
 
