@@ -23,21 +23,21 @@ Use `gh pr checks --required` to distinguish required checks. A failed query is 
 Evaluate blockers in this order:
 
 1. Merge conflicts or a stale base requiring an update.
-2. Unresolved review threads.
+2. Unresolved review threads, including outdated threads. Clear this blocker only after successfully reading all pages and finding no unresolved threads.
 3. Failed CI checks.
 4. Merge gates, including required approvals, requested changes, and draft status.
 5. Pending CI checks.
 
 Return one of:
 
-- `BLOCKED`: A blocker requires action.
+- `BLOCKED`: A confirmed blocker requires action, even if another query fails or is inconclusive.
 - `WAITING`: An outstanding event must occur.
 - `READY`: The PR satisfies its merge requirements.
 - `MERGED`: GitHub confirms the PR merged into its intended base.
 - `COMPLETE`: Every PR in the captured shipping run has merged into trunk.
-- `UNKNOWN`: A query failed or the available evidence is insufficient.
+- `UNKNOWN`: No blocker is confirmed and the available evidence cannot establish another status.
 
-Include the PR number, head SHA, base SHA, and supporting evidence. Never treat unknown mergeability or missing information as readiness.
+Include the PR number, head SHA, base SHA, and supporting evidence. Report missing evidence separately from the status. Never treat unknown mergeability or missing information as readiness.
 
 ## Watch
 
