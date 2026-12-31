@@ -37,6 +37,7 @@ The remaining triggers live only here:
 - [Never Block on the Human](references/principles/never-block-on-the-human.md). Make reasonable decisions on reversible work and report them afterward. Ask for confirmation before irreversible actions.
 - [Exhaust the Design Space](references/principles/exhaust-the-design-space.md). When a novel interaction or architectural choice has no clear precedent, build and compare two or three prototypes before committing to one.
 - [Foundational Thinking](references/principles/foundational-thinking.md). Before writing logic, decide on the core types and data structures, what to scaffold first, and what concurrent work needs to share.
+- [Build the Lever](references/principles/build-the-lever.md). For nontrivial work, build the smallest reproducible tool that does or verifies the job.
 - [Minimize Reader Load](references/principles/minimize-reader-load.md). When code is hard to trace, reduce unnecessary layers, collapse wrappers with a single caller, and narrow the scope of mutable state.
 
 ### Architecture
@@ -63,6 +64,9 @@ The remaining triggers live only here:
 - [Feature](references/workflows/feature.md). Design, delegate, and verify work that adds behavior.
 - [Bug fix](references/workflows/bug-fix.md). Reproduce the failure, confirm its cause with runtime evidence, and verify the fix with the original reproduction.
 - [Refactoring](references/workflows/refactoring.md). Capture current behavior before restructuring and verify that it stays the same.
+- [Perf issue](references/workflows/perf-issue.md). Reproduce a slowdown, measure a baseline, and verify the fix against it.
+- [Hillclimb](references/workflows/hillclimb.md). Improve one metric through a series of measured experiments, keeping only changes that clear the noise and preserve behavior.
+- [Autonomous run](references/workflows/autonomous-run.md). Work toward a checkable exit condition, waking on an event or a timed check and logging each iteration.
 - [Opening a PR](references/workflows/opening-a-pr.md). Prepare ordered commits and a concise PR with verification evidence.
 
 ## Subagents
