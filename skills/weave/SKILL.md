@@ -20,7 +20,7 @@ The remaining triggers live only here:
 - Starting any subagent → The first thing the sub-agent sees is an instruction to read [worker.md](worker.md) before anything else. Resolve the link relative to this `SKILL.md` and use the resulting absolute path in the instruction. Keep the rest of the kickoff to the goal and the task.
 - A fork you could settle by running something → use [Prototype](references/workflows/prototype.md) instead of asking.
 - Code → name the data shape first with [Model the Domain](references/principles/model-the-domain.md). Across a function boundary → [architect](../architect/SKILL.md). Fan-out → [swarm](../swarm/SKILL.md). Bakeoff → [arena](../arena/SKILL.md). Contested design → [interrogate](../interrogate/SKILL.md).
-- Prose, your reply included → [unslop](../unslop/SKILL.md). Docs, PR descriptions, commit messages → `<placeholder>`.
+- Prose, your reply included → [unslop](../unslop/SKILL.md). Docs, PR descriptions, commit messages → [technical-writing](../technical-writing/SKILL.md).
 - Before commit → run [unslop](../unslop/SKILL.md) on the diff. Before review → [no-comments](../no-comments/SKILL.md).
 - Shipping browser or native macOS UI → [ui](../ui/SKILL.md). Shipping CLI / TUI → [cli](../cli/SKILL.md).
 - A number you measured → [benchmark-checklist](../benchmark-checklist/SKILL.md).
