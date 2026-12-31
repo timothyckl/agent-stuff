@@ -21,12 +21,12 @@ The remaining triggers live only here:
 - A fork you could settle by running something → use [Prototype](references/workflows/prototype.md) instead of asking.
 - Code → name the data shape first with [Model the Domain](references/principles/model-the-domain.md). Across a function boundary → [architect](../architect/SKILL.md). Fan-out → [swarm](../swarm/SKILL.md). Bakeoff → [arena](../arena/SKILL.md). Contested design → [interrogate](../interrogate/SKILL.md).
 - Prose, your reply included → [unslop](../unslop/SKILL.md). Docs, PR descriptions, commit messages → `<placeholder>`.
-- Before commit → run [unslop](../unslop/SKILL.md) on the diff. Before review → `<placeholder>`.
-- Shipping browser or native macOS UI → [ui](../ui/SKILL.md). Shipping CLI / TUI → `<placeholder>`.
-- A number you measured → the benchmark checklist (`<placeholder>`).
+- Before commit → run [unslop](../unslop/SKILL.md) on the diff. Before review → [no-comments](../no-comments/SKILL.md).
+- Shipping browser or native macOS UI → [ui](../ui/SKILL.md). Shipping CLI / TUI → [cli](../cli/SKILL.md).
+- A number you measured → [benchmark-checklist](../benchmark-checklist/SKILL.md).
 - PR status → the `<placeholder>` playbook. Landing a green stack → the `<placeholder>` playbook.
 - Bot review comments → judge each on its merits.
-- Long or unattended work → `<placeholder>`.
+- Long or unattended work → [show-me-your-work](../show-me-your-work/SKILL.md).
 
 ## Principles
 
